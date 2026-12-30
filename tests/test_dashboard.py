@@ -24,13 +24,11 @@ def test_all_dashboard_pages_render_without_exceptions():
     at.run()
     assert not at.exception, f"Initial load failed: {at.exception}"
 
-    # Verify navigation radio exists and iterate every page
-    nav_radios = [r for r in at.sidebar.radio if len(r.options) == len(NAV_PAGES)]
-    assert nav_radios, "Sidebar navigation radio not found"
-    nav = nav_radios[0]
-
+    # Verify navigation radio exists and iterate every page (re-fetching handle each rerun)
     for page_label in NAV_PAGES:
-        nav.set_value(page_label)
+        nav_radios = [r for r in at.sidebar.radio if len(r.options) == len(NAV_PAGES)]
+        assert nav_radios, "Sidebar navigation radio not found"
+        nav_radios[0].set_value(page_label)
         at.run()
         assert not at.exception, f"Page '{page_label}' raised exception: {at.exception}"
 

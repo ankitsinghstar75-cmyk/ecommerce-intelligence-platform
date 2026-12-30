@@ -1,5 +1,8 @@
 {
-  "generated_at_utc": "2026-12-30T18:09:17.707963+00:00",
+  "generated_at_utc": "2026-12-30T20:24:23.698617+00:00",
+  "pipeline_version": "1.1.0",
+  "raw_fingerprint": "b6fc0e755bbd490f5760f89a09694f6bdee1279eb6d372bc2e69ec5b8b569839",
+  "reused_cache": false,
   "is_synthetic": true,
   "source_label": "SYNTHETIC DEMO DATA",
   "source_message": "SYNTHETIC DEMO DATA: Real Olist CSV files were not found in data/raw/. Using deterministic synthetic data matching the Olist schema for demonstration. Download the real dataset from Kaggle and place CSVs in data/raw/ to analyze real orders.",
@@ -10,5 +13,5 @@
   "avg_order_value": 226.95,
   "date_min": "2017-01-01",
   "date_max": "2018-08-31",
-  "db_path": "C:\\Users\\Ankit\\.gemini\\antigravity\\scratch\\ecommerce-intelligence-platform\\data\\processed\\ecommerce_olist.db"
+  "db_path": "data/processed/ecommerce_olist.db"
 }

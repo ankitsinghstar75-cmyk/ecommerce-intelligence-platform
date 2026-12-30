@@ -14,6 +14,16 @@ from src.ml.customer_segmentation import SEGMENT_PROFILES, run_customer_segmenta
 from src.ml.sales_forecasting import run_sales_forecasting
 
 
+@st.cache_data(show_spinner=False)
+def _cached_forecast(orders_df: pd.DataFrame, horizon_weeks: int):
+    return run_sales_forecasting(orders_df, horizon_weeks=horizon_weeks)
+
+
+@st.cache_data(show_spinner=False)
+def _cached_segmentation(rfm_df: pd.DataFrame, n_clusters: int):
+    return run_customer_segmentation(rfm_df, n_clusters=n_clusters)
+
+
 def render_ai_predictive(
     orders_master: pd.DataFrame,
     customers_rfm: pd.DataFrame,
@@ -42,7 +52,7 @@ def render_ai_predictive(
             )
 
         try:
-            fc = run_sales_forecasting(orders_master, horizon_weeks=horizon)
+            fc = _cached_forecast(orders_master, horizon_weeks=horizon)
         except ValueError as exc:
             st.error(f"Forecasting unavailable: {exc}")
             fc = None
@@ -141,7 +151,7 @@ def render_ai_predictive(
     with tab_seg:
         n_clusters = st.slider("Number of K-Means Customer Segments (k)", min_value=2, max_value=5, value=4, step=1)
         try:
-            rfm_seg, seg_summary, eval_info = run_customer_segmentation(customers_rfm, n_clusters=n_clusters)
+            rfm_seg, seg_summary, eval_info = _cached_segmentation(customers_rfm, n_clusters=n_clusters)
         except ValueError as exc:
             st.error(f"Segmentation unavailable: {exc}")
             return

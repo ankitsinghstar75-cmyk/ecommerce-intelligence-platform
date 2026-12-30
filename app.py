@@ -195,7 +195,7 @@ def main() -> None:
 
             if st.button("🔄 Rebuild Data Pipeline", width="stretch"):
                 with st.spinner("Running ETL, feature engineering & SQLite build..."):
-                    run_data_pipeline()
+                    run_data_pipeline(force_rebuild=True)
                     st.cache_data.clear()
                     st.session_state["data_version"] += 1
                 st.rerun()

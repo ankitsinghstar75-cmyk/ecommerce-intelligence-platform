@@ -15,7 +15,10 @@ from src.data_processing.cleaner import (
 )
 from src.data_processing.loader import inspect_raw_data_dir, load_olist_datasets
 from src.data_processing.pipeline import run_data_pipeline
-from src.data_processing.synthetic_generator import generate_synthetic_olist_tables
+from src.data_processing.synthetic_generator import (
+    generate_synthetic_olist_tables,
+    save_synthetic_csvs,
+)
 
 
 def test_synthetic_generator_schema_and_determinism():
@@ -124,3 +127,68 @@ def test_end_to_end_pipeline_run(tmp_path: Path):
     assert (proc_dir / "customers_rfm.csv").exists()
     assert result["metadata"]["is_synthetic"] is True
     assert result["metadata"]["total_orders"] > 0
+    assert result["metadata"]["reused_cache"] is False
+
+    # Second run with unchanged inputs skips recomputation
+    second = run_data_pipeline(raw_dir=raw_dir, processed_dir=proc_dir, db_path=db_path)
+    assert second["metadata"]["reused_cache"] is True
+    assert second["metadata"]["generated_at_utc"] == result["metadata"]["generated_at_utc"]
+    assert second["metadata"]["total_orders"] == result["metadata"]["total_orders"]
+
+    # Explicit force_rebuild=True executes a fresh rebuild
+    forced = run_data_pipeline(
+        raw_dir=raw_dir,
+        processed_dir=proc_dir,
+        db_path=db_path,
+        force_rebuild=True,
+    )
+    assert forced["metadata"]["reused_cache"] is False
+
+
+def test_real_csv_upload_and_pipeline_invalidation(tmp_path: Path):
+    """Simulate uploading all 9 Olist-schema CSVs and verify real-mode ETL + cache invalidation."""
+    raw_dir = tmp_path / "raw"
+    proc_dir = tmp_path / "processed"
+    db_path = proc_dir / "real_test.db"
+
+    # Save valid Olist-schema CSV files into raw_dir (simulating Kaggle download or sidebar upload)
+    save_synthetic_csvs(output_dir=raw_dir)
+    status = inspect_raw_data_dir(raw_dir)
+    assert status["all_complete"] is True
+    assert status["core_complete"] is True
+    assert len(status["present_files"]) == 9
+
+    # Pipeline must succeed with fallback disabled and detect real-file mode
+    first = run_data_pipeline(
+        raw_dir=raw_dir,
+        processed_dir=proc_dir,
+        db_path=db_path,
+        allow_synthetic_fallback=False,
+    )
+    assert first["metadata"]["is_synthetic"] is False
+    assert "Real Olist Dataset" in first["metadata"]["source_label"]
+    assert first["metadata"]["reused_cache"] is False
+
+    # Unchanged CSVs reuse cached processed artifacts
+    second = run_data_pipeline(
+        raw_dir=raw_dir,
+        processed_dir=proc_dir,
+        db_path=db_path,
+        allow_synthetic_fallback=False,
+    )
+    assert second["metadata"]["reused_cache"] is True
+
+    # Modifying a CSV invalidates the raw_fingerprint and triggers a fresh rebuild
+    orders_csv = raw_dir / "olist_orders_dataset.csv"
+    df_orders = pd.read_csv(orders_csv)
+    # Drop 5 rows so at least 3 unique (non-duplicate) orders are removed
+    df_orders.iloc[:-5].to_csv(orders_csv, index=False)
+
+    third = run_data_pipeline(
+        raw_dir=raw_dir,
+        processed_dir=proc_dir,
+        db_path=db_path,
+        allow_synthetic_fallback=False,
+    )
+    assert third["metadata"]["reused_cache"] is False
+    assert third["metadata"]["total_orders"] < first["metadata"]["total_orders"]

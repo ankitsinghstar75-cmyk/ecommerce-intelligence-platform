@@ -13,6 +13,11 @@ from src.config import BRAZIL_STATE_INFO, CHART_COLORWAY
 from src.ml.customer_segmentation import SEGMENT_PROFILES, run_customer_segmentation
 
 
+@st.cache_data(show_spinner=False)
+def _cached_customer_segmentation(rfm_df: pd.DataFrame, n_clusters: int = 4):
+    return run_customer_segmentation(rfm_df, n_clusters=n_clusters)
+
+
 def render_customer_analytics(
     orders_filtered: pd.DataFrame,
     rfm_filtered: pd.DataFrame,
@@ -84,7 +89,7 @@ def render_customer_analytics(
 
     # RFM Quick Segmentation Preview (4 clusters)
     if len(rfm_filtered) >= 15:
-        rfm_seg, seg_sum, _ = run_customer_segmentation(rfm_filtered, n_clusters=4)
+        rfm_seg, seg_sum, _ = _cached_customer_segmentation(rfm_filtered, n_clusters=4)
         c3, c4 = st.columns([1.2, 1])
         with c3:
             sample = rfm_seg.sample(min(1500, len(rfm_seg)), random_state=42)

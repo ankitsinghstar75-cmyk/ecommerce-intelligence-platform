@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import sqlite3
 from pathlib import Path
@@ -26,43 +27,43 @@ def build_sqlite_database(
     if db_path.exists():
         db_path.unlink()
 
-    with sqlite3.connect(db_path) as conn:
-        # Store normalized raw-cleaned tables
-        for name, df in cleaned_tables.items():
-            if df is None or df.empty:
-                continue
-            df_to_write = df.copy()
-            for col in df_to_write.select_dtypes(include=["datetime64[ns]", "datetimetz"]).columns:
-                df_to_write[col] = df_to_write[col].dt.strftime("%Y-%m-%d %H:%M:%S")
-            df_to_write.to_sql(name, conn, if_exists="replace", index=False)
+    with contextlib.closing(sqlite3.connect(db_path)) as conn:
+        with conn:
+            # Store normalized raw-cleaned tables
+            for name, df in cleaned_tables.items():
+                if df is None or df.empty:
+                    continue
+                df_to_write = df.copy()
+                for col in df_to_write.select_dtypes(include=["datetime64[ns]", "datetimetz"]).columns:
+                    df_to_write[col] = df_to_write[col].dt.strftime("%Y-%m-%d %H:%M:%S")
+                df_to_write.to_sql(name, conn, if_exists="replace", index=False)
 
-        # Store analytical fact/mart tables for fast SQL querying
-        for name, df in (
-            ("orders_master", orders_master),
-            ("order_items_enriched", order_items_enriched),
-            ("customers_rfm", customers_rfm),
-        ):
-            df_w = df.copy()
-            for col in df_w.select_dtypes(include=["datetime64[ns]", "datetimetz"]).columns:
-                df_w[col] = df_w[col].dt.strftime("%Y-%m-%d %H:%M:%S")
-            for col in df_w.select_dtypes(include=["bool"]).columns:
-                df_w[col] = df_w[col].astype(int)
-            df_w.to_sql(name, conn, if_exists="replace", index=False)
+            # Store analytical fact/mart tables for fast SQL querying
+            for name, df in (
+                ("orders_master", orders_master),
+                ("order_items_enriched", order_items_enriched),
+                ("customers_rfm", customers_rfm),
+            ):
+                df_w = df.copy()
+                for col in df_w.select_dtypes(include=["datetime64[ns]", "datetimetz"]).columns:
+                    df_w[col] = df_w[col].dt.strftime("%Y-%m-%d %H:%M:%S")
+                for col in df_w.select_dtypes(include=["bool"]).columns:
+                    df_w[col] = df_w[col].astype(int)
+                df_w.to_sql(name, conn, if_exists="replace", index=False)
 
-        # Add analytical indexes
-        index_stmts = [
-            "CREATE INDEX IF NOT EXISTS idx_orders_id ON orders(order_id);",
-            "CREATE INDEX IF NOT EXISTS idx_orders_cust ON orders(customer_id);",
-            "CREATE INDEX IF NOT EXISTS idx_items_order ON order_items(order_id);",
-            "CREATE INDEX IF NOT EXISTS idx_items_prod ON order_items(product_id);",
-            "CREATE INDEX IF NOT EXISTS idx_pay_order ON payments(order_id);",
-            "CREATE INDEX IF NOT EXISTS idx_master_month ON orders_master(purchase_month);",
-            "CREATE INDEX IF NOT EXISTS idx_master_state ON orders_master(customer_state);",
-            "CREATE INDEX IF NOT EXISTS idx_master_cust ON orders_master(customer_unique_id);",
-        ]
-        for stmt in index_stmts:
-            conn.execute(stmt)
-        conn.commit()
+            # Add analytical indexes
+            index_stmts = [
+                "CREATE INDEX IF NOT EXISTS idx_orders_id ON orders(order_id);",
+                "CREATE INDEX IF NOT EXISTS idx_orders_cust ON orders(customer_id);",
+                "CREATE INDEX IF NOT EXISTS idx_items_order ON order_items(order_id);",
+                "CREATE INDEX IF NOT EXISTS idx_items_prod ON order_items(product_id);",
+                "CREATE INDEX IF NOT EXISTS idx_pay_order ON payments(order_id);",
+                "CREATE INDEX IF NOT EXISTS idx_master_month ON orders_master(purchase_month);",
+                "CREATE INDEX IF NOT EXISTS idx_master_state ON orders_master(customer_state);",
+                "CREATE INDEX IF NOT EXISTS idx_master_cust ON orders_master(customer_unique_id);",
+            ]
+            for stmt in index_stmts:
+                conn.execute(stmt)
 
     logger.info("SQLite database built at %s", db_path)
     return db_path
@@ -72,7 +73,7 @@ def run_sql_query(query: str, db_path: Path = SQLITE_DB_PATH) -> pd.DataFrame:
     """Execute a read-only SQL query against the SQLite database and return a DataFrame."""
     if not db_path.exists():
         raise FileNotFoundError(f"SQLite database not found at {db_path}. Run the data pipeline first.")
-    with sqlite3.connect(f"file:{db_path}?mode=ro", uri=True) as conn:
+    with contextlib.closing(sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)) as conn:
         return pd.read_sql_query(query, conn)
 
 

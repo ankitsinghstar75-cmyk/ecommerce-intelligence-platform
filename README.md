@@ -2,15 +2,15 @@
 
 An end-to-end, industry-style Data Analyst & Business Intelligence portfolio project built with **Python, SQL (SQLite), Pandas, Scikit-learn, Plotly, Matplotlib, Seaborn, and Streamlit**.
 
-It analyzes multi-table e-commerce transactions modeled on the **Brazilian E-Commerce Public Dataset by Olist**, delivers a clean automated ETL pipeline, runs documented analytical SQL queries, trains and evaluates two practical Machine Learning models, and serves everything through a **7-page modern SaaS-inspired interactive dashboard** (Dark & Light themes).
+It analyzes multi-table e-commerce transactions modeled on the **Brazilian E-Commerce Public Dataset by Olist**, runs an automated fingerprint-cached ETL pipeline, builds an indexed SQLite data warehouse with 12 documented SQL queries, trains and honestly evaluates two practical Machine Learning models, and serves everything through a **7-page modern SaaS-inspired interactive dashboard** (Dark & Light themes).
 
-> **Data Honesty & Provenance Notice:** If the real Olist CSV files are placed in `data/raw/`, the platform automatically detects and analyzes them with a green **Real Olist Dataset** badge. When those CSVs are absent, the platform runs a deterministic synthetic generator matching Olist's exact schema and prominently labels every view as **Synthetic Demo Data**—real-world findings are never fabricated.
+> **Data Honesty & Provenance Notice:** When the real Olist CSV files are placed in `data/raw/` (or uploaded via the sidebar), the platform automatically detects and analyzes them with a green **Real Olist Dataset** badge. When those CSVs are absent (for example, on a fresh Streamlit Cloud deployment), the platform runs a deterministic synthetic generator matching Olist's exact schema and prominently labels every view as **Synthetic Demo Data**—real-world findings are never fabricated.
 
 ---
 
 ## Table of Contents
-1. [Problem Statement](#problem-statement)
-2. [Project Objectives](#project-objectives)
+1. [Project Overview & Key Features](#project-overview--key-features)
+2. [Problem Statement & Objectives](#problem-statement--objectives)
 3. [Technology Stack](#technology-stack)
 4. [System Architecture](#system-architecture)
 5. [Project Structure](#project-structure)
@@ -18,26 +18,29 @@ It analyzes multi-table e-commerce transactions modeled on the **Brazilian E-Com
 7. [Installation & Quick Start](#installation--quick-start)
 8. [Dashboard Pages & Screenshots](#dashboard-pages--screenshots)
 9. [SQL Analytics & Machine Learning](#sql-analytics--machine-learning)
-10. [Key Findings & Business Recommendations](#key-findings--business-recommendations)
-11. [Testing & Quality Assurance](#testing--quality-assurance)
-12. [Future Improvements](#future-improvements)
+10. [Testing & Quality Assurance](#testing--quality-assurance)
+11. [Deploy to Streamlit Cloud](#deploy-to-streamlit-cloud)
+12. [Security & Privacy](#security--privacy)
+13. [Future Improvements](#future-improvements)
 
 ---
 
-## Problem Statement
-Growing e-commerce marketplaces generate fragmented operational data across orders, line items, payments, reviews, customers, and sellers. Without a unified analytical warehouse and predictive intelligence layer, leadership struggles to answer core questions:
+## Project Overview & Key Features
+- **Automated ETL & Smart Caching (`src/data_processing/`)**: Missing-value detection, duplicate removal, type casting, IQR outlier audits, vectorized feature engineering, and SHA-256 input fingerprinting that skips redundant rebuilds when raw files are unchanged (`37×` faster repeat runs).
+- **SQL Analytics Warehouse (`sql/analytics_queries.sql`)**: Indexed SQLite database containing normalized cleaned tables plus pre-joined analytical fact tables (`orders_master`, `order_items_enriched`, `customers_rfm`) and 12 documented business queries.
+- **Exploratory Data Analysis (`src/analytics/eda.py`)**: Univariate, bivariate, and correlation analyses with publication-ready Matplotlib, Seaborn, and Plotly charts.
+- **Machine Learning (`src/ml/`)**:
+  - *Weekly Sales Forecasting* benchmarked chronologically against a Naive 4-Week Moving Average baseline using Ridge Regression, Random Forest, and Gradient Boosting.
+  - *RFM Customer Segmentation* with tie-safe quartile scoring, `log1p` scaling, K-Means clustering, Elbow & Silhouette evaluation, and interactive 3D visualization.
+- **7-Page SaaS Dashboard (`app.py`, `dashboard/`)**: Blue/purple/cyan glassmorphic UI, Dark & Light theme switcher, global Date/Region/Order Status filters, sidebar CSV uploader with allowlisted Olist filenames, and a built-in read-only **Live SQL Studio**.
+- **Dynamic Business Recommendations (`src/analytics/recommendations.py`)**: Actionable Revenue, Retention, and Operations initiatives computed dynamically from whichever dataset is active.
+
+## Problem Statement & Objectives
+Growing e-commerce marketplaces generate fragmented operational data across orders, line items, payments, reviews, customers, and sellers. This platform unifies those tables to answer core business questions:
 - Which categories and SKUs drive sustainable revenue versus long-tail drag?
 - What is the true repeat-customer rate and lifetime value (LTV) across regions?
 - How strongly do late deliveries impact customer review scores?
-- Can we forecast near-term weekly revenue accurately compared to a simple baseline?
-
-## Project Objectives
-- Build a reproducible **Python ETL pipeline** with missing-value checks, deduplication, type casting, IQR outlier audits, and feature engineering.
-- Construct a **SQLite analytical warehouse** with indexed normalized + fact tables and 12 documented SQL business queries.
-- Perform comprehensive **Exploratory Data Analysis (EDA)** with Matplotlib, Seaborn, and Plotly.
-- Implement and honestly evaluate **Sales Forecasting** (Baseline vs. Ridge, Random Forest, Gradient Boosting) and **RFM + K-Means Customer Segmentation**.
-- Present insights inside a responsive, accessible **Streamlit SaaS dashboard** featuring Dark/Light themes and a live read-only SQL Explorer.
-- Ensure reliability with automated **pytest** unit, data-validation, SQL, ML, and dashboard smoke tests.
+- Can ML models beat a simple baseline for near-term weekly revenue forecasting?
 
 ## Technology Stack
 | Layer | Tools |
@@ -46,7 +49,7 @@ Growing e-commerce marketplaces generate fragmented operational data across orde
 | Database & SQL | SQLite3 (built-in), DuckDB-compatible analytical patterns |
 | Visualization | Plotly, Matplotlib, Seaborn |
 | Machine Learning | Scikit-learn (`Ridge`, `RandomForestRegressor`, `GradientBoostingRegressor`, `KMeans`, `StandardScaler`, `silhouette_score`) |
-| Web Dashboard | Streamlit (custom glassmorphic CSS, Dark & Light themes) |
+| Web Dashboard | Streamlit (custom glassmorphic CSS, Dark & Light themes, `@st.cache_data`) |
 | Testing & Version Control | Pytest, Streamlit `AppTest`, Git & GitHub |
 
 ## System Architecture
@@ -54,18 +57,18 @@ Growing e-commerce marketplaces generate fragmented operational data across orde
 data/raw/*.csv  (Real Olist CSVs or clearly labeled Synthetic Demo Fallback)
         │
         ▼
-src/data_processing/loader.py     ──► File discovery & fallback guardrails
+src/data_processing/loader.py     ──► File discovery & safe fallback guardrails
 src/data_processing/cleaner.py    ──► Deduplication, casting, IQR outliers, feature engineering
-src/data_processing/pipeline.py   ──► Orchestrates ETL → saves CSV marts & quality audit JSON
+src/data_processing/pipeline.py   ──► Fingerprint-cached ETL → CSV marts & quality audit JSON
         │
         ▼
 src/analytics/sql_engine.py       ──► Indexed SQLite database (data/processed/ecommerce_olist.db)
 sql/analytics_queries.sql         ──► 12 documented SQL queries (KPIs, cohorts, ops, payments)
         │
-        ├──► src/analytics/eda.py            ──► Univariate/bivariate stats + static PNG figures
+        ├──► src/analytics/eda.py             ──► Univariate/bivariate stats + static PNG figures
         ├──► src/analytics/recommendations.py ──► Dynamic data-grounded strategic actions
-        ├──► src/ml/sales_forecasting.py     ──► Chronological train/test forecasting benchmark
-        └──► src/ml/customer_segmentation.py ──► Log-scaled RFM + K-Means + Silhouette/Elbow
+        ├──► src/ml/sales_forecasting.py      ──► Chronological train/test forecasting benchmark
+        └──► src/ml/customer_segmentation.py  ──► Log-scaled RFM + K-Means + Silhouette/Elbow
         │
         ▼
 app.py + dashboard/pages/*.py     ──► 7-page interactive Streamlit dashboard + SQL Studio
@@ -76,12 +79,13 @@ app.py + dashboard/pages/*.py     ──► 7-page interactive Streamlit dashboa
 ecommerce-intelligence-platform/
 ├── app.py                              # Main Streamlit entry point
 ├── requirements.txt                    # Open-source dependencies
+├── pyproject.toml                      # Project metadata & pytest configuration
 ├── .gitignore                          # Excludes venv, caches, secrets & large local CSVs/DBs
-├── .streamlit/config.toml              # Theme & server defaults
+├── .streamlit/config.toml              # Dark theme + secure Streamlit Cloud defaults
 ├── assets/                             # README screenshots & visual assets
 ├── data/
 │   ├── raw/                            # Place Kaggle Olist CSV files here
-│   └── processed/                      # Cleaned CSV marts, SQLite DB & quality audit JSON
+│   └── processed/                      # Cleaned CSV marts, SQLite DB & metadata JSON
 ├── docs/
 │   └── INTERVIEW_GUIDE.md              # Placement interview prep & Q&A walkthrough
 ├── notebooks/
@@ -99,7 +103,7 @@ ecommerce-intelligence-platform/
 │   ├── theme.py                        # Dark/Light CSS design system & Plotly helpers
 │   └── pages/                          # 7 modular dashboard page renderers
 └── tests/
-    ├── test_pipeline.py                # ETL, schema, missing-file, outlier tests
+    ├── test_pipeline.py                # ETL, caching, real-CSV upload & validation tests
     ├── test_analytics_ml.py            # SQL, EDA, forecasting & clustering tests
     └── test_dashboard.py               # Automated Streamlit AppTest smoke suite
 ```
@@ -117,28 +121,33 @@ ecommerce-intelligence-platform/
    - `olist_sellers_dataset.csv`
    - `olist_geolocation_dataset.csv`
    - `product_category_name_translation.csv`
-3. Alternatively, upload them directly using the **"Dataset Setup & Upload"** expander inside the dashboard sidebar and click **Rebuild Data Pipeline**.
+3. Alternatively, upload them through the **"Dataset Setup & Upload"** expander inside the dashboard sidebar (up to 200 MB per file) and click **Rebuild Data Pipeline**.
 
 ## Installation & Quick Start
-```bash
-# 1. Create and activate virtual environment (Windows PowerShell)
+```powershell
+# 1. Clone the repository
+git clone https://github.com/<your-username>/ecommerce-intelligence-platform.git
+cd ecommerce-intelligence-platform
+
+# 2. Create and activate a virtual environment (Windows PowerShell)
 python -m venv .venv
 .venv\Scripts\Activate.ps1
+# macOS / Linux: source .venv/bin/activate
 
-# 2. Install dependencies
+# 3. Install dependencies
 pip install -r requirements.txt
 
-# 3. Run the ETL pipeline & build the SQLite database
+# 4. Run the ETL pipeline & build the SQLite database
 python -m src.data_processing.pipeline
 
-# 4. Generate static Matplotlib/Seaborn EDA charts
+# 5. Generate static Matplotlib/Seaborn EDA charts (optional)
 python -m src.analytics.eda
 
-# 5. Launch the interactive Streamlit dashboard
+# 6. Launch the interactive Streamlit dashboard
 streamlit run app.py
 ```
 
-The dashboard opens locally at `http://localhost:8501`.
+The app runs locally at `http://localhost:8501`.
 
 ## Dashboard Pages & Screenshots
 1. **Executive Overview** — Headline KPIs, MoM growth, dual-axis revenue/order velocity, regional share, AOV trend, monthly KPI table, and data-quality audit.
@@ -149,32 +158,50 @@ The dashboard opens locally at `http://localhost:8501`.
 6. **AI & Predictive Analytics** — Chronological holdout comparison of weekly revenue forecasting models + interactive 3D K-Means RFM clustering with Elbow & Silhouette diagnostics.
 7. **Business Recommendations & SQL Studio** — Data-grounded strategic initiatives across Revenue, Retention, and Operations plus an interactive read-only SQL Query Explorer.
 
-> *Tip:* After running the dashboard with the real Olist dataset, save screenshots into `assets/` and link them here:
-> `![Executive Overview](assets/executive_overview.png)`
+> **Adding Screenshots:** Capture views from your live dashboard (ideally with the real Olist dataset loaded), save them into `assets/`, and uncomment these links:
+> ```markdown
+> ![Executive Overview](assets/01_executive_overview.png)
+> ![AI & Predictive Analytics](assets/02_ai_predictive.png)
+> ![Customer Analytics](assets/03_customer_analytics.png)
+> ```
 
 ## SQL Analytics & Machine Learning
 - **SQL Warehouse (`sql/analytics_queries.sql`)**: 12 modular queries covering executive KPIs, monthly trends, top 10 products, categories, regional & state sales, payment methods, order status, delivery SLA vs. ETA, repeat customers, new vs. returning buyers, and review sensitivity to delays.
-- **Sales Forecasting (`src/ml/sales_forecasting.py`)**: Strictly chronological train/test split evaluating **Naive 4-Week Moving Average**, **Ridge Regression**, **Random Forest**, and **Gradient Boosting** on MAE, RMSE, and MAPE.
-- **Customer Segmentation (`src/ml/customer_segmentation.py`)**: Quartile RFM scoring (`rank(method="first")` safe for frequency ties) plus `log1p`-transformed, standardized **K-Means** clustering validated with Inertia (Elbow) and Silhouette Score.
-
-## Key Findings & Business Recommendations
-Because the platform dynamically computes metrics from whichever dataset is loaded (real Olist vs. synthetic demo), exact numbers are shown live inside **Page 7: Business Recommendations** and never hard-coded. Core strategic pillars include:
-- **Revenue Growth:** Cross-sell bundles on top categories, installment threshold optimization, and long-tail SKU merchandising.
-- **Customer Retention:** Day-7 second-order nurture flows, targeted win-back offers for *At Risk* RFM cohorts, and VIP perks for *Champions*.
-- **Operations:** Regional carrier expansion to close delivery-time gaps, proactive delay alerts, and realistic ETA calibration to protect 1–5 star ratings.
+- **Sales Forecasting (`src/ml/sales_forecasting.py`)**: Chronological train/test split evaluating **Naive 4-Week Moving Average**, **Ridge Regression**, **Random Forest**, and **Gradient Boosting** on MAE, RMSE, and MAPE.
+- **Customer Segmentation (`src/ml/customer_segmentation.py`)**: Quartile RFM scoring (`rank(method="first")`) plus `log1p`-transformed, standardized **K-Means** clustering validated with Inertia (Elbow) and Silhouette Score.
 
 ## Testing & Quality Assurance
 Run the full automated suite:
 ```bash
 pytest -v
 ```
-Tests validate schema errors, empty datasets, missing-file fallback, deduplication, negative-price filtering, IQR outlier detection, SQL-to-Pandas KPI reconciliation, ML evaluation bounds, and all 7 Streamlit dashboard pages (including Dark/Light theme switching).
+Tests validate schema checks, empty datasets, missing-file fallback, real-CSV upload & cache invalidation, deduplication, negative-price filtering, IQR outlier detection, SQL-to-Pandas KPI reconciliation, ML evaluation bounds, and all 7 Streamlit dashboard pages (including Dark/Light theme switching).
+
+## Deploy to Streamlit Cloud
+1. **Push this repository to GitHub** (public or private):
+   ```powershell
+   git remote add origin https://github.com/<your-username>/ecommerce-intelligence-platform.git
+   git push -u origin main
+   ```
+2. Sign in to [Streamlit Community Cloud](https://share.streamlit.io/) with your GitHub account.
+3. Click **New app** and fill in:
+   - **Repository:** `<your-username>/ecommerce-intelligence-platform`
+   - **Branch:** `main`
+   - **Main file path:** `app.py`
+4. *(Optional)* Under **Advanced settings**, confirm Python version is **3.11** or **3.13** (no API keys or secrets are required).
+5. Click **Deploy!**. On first boot, the app automatically runs the ETL pipeline in **Synthetic Demo Mode** (clearly labeled) and caches the SQLite database & ML artifacts. Users can also upload real Olist CSV files via the sidebar uploader.
+
+## Security & Privacy
+- `.streamlit/config.toml` enables `enableCORS = true`, `enableXsrfProtection = true`, `headless = true`, and `gatherUsageStats = false`.
+- The sidebar CSV uploader strictly allowlists the 9 official Olist CSV filenames, preventing arbitrary file writes or path traversal.
+- The Live SQL Studio opens SQLite in **read-only mode** (`mode=ro`) and blocks non-`SELECT`/`WITH` statements.
+- `.gitignore` excludes `.env`, `secrets.toml`, `.streamlit/secrets.toml`, keys, virtual environments, and large local raw/processed datasets. No API keys or credentials are required or committed.
 
 ## Future Improvements
 - Integrate Prophet / SARIMAX and exogenous promotional calendar flags (e.g., Black Friday) for forecasting.
 - Add product co-occurrence market-basket analysis (`Apriori` / FP-Growth) for automated bundle recommendations.
 - Add DuckDB execution mode and Parquet storage for multi-million-row scaling.
-- Deploy to Streamlit Community Cloud with automated GitHub Actions CI (`pytest` + lint).
+- Add a GitHub Actions CI workflow running `pytest -v` on every push and pull request.
 
 ---
 Built for placement portfolios & learning. See [`docs/INTERVIEW_GUIDE.md`](docs/INTERVIEW_GUIDE.md) for concise interview talking points.

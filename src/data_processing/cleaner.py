@@ -20,6 +20,10 @@ ORDER_DATETIME_COLS = [
     "order_estimated_delivery_date",
 ]
 
+# Precomputed vectorized lookup maps avoid per-row Python lambdas on 100k+ rows
+STATE_REGION_MAP = {st: info["region"] for st, info in BRAZIL_STATE_INFO.items()}
+STATE_NAME_MAP = {st: info["name"] for st, info in BRAZIL_STATE_INFO.items()}
+
 
 def detect_missing_and_duplicates(tables: Dict[str, pd.DataFrame]) -> Dict[str, Any]:
     """Audit raw tables for row counts, missing values, and duplicate rows."""
@@ -123,12 +127,8 @@ def clean_tables(tables: Dict[str, pd.DataFrame]) -> Tuple[Dict[str, pd.DataFram
     customers["customer_state"] = customers["customer_state"].astype(str).str.strip().str.upper()
     if "customer_city" in customers.columns:
         customers["customer_city"] = customers["customer_city"].astype(str).str.strip().str.title()
-    customers["region"] = customers["customer_state"].map(
-        lambda st: BRAZIL_STATE_INFO.get(st, {}).get("region", "Other")
-    )
-    customers["state_name"] = customers["customer_state"].map(
-        lambda st: BRAZIL_STATE_INFO.get(st, {}).get("name", st)
-    )
+    customers["region"] = customers["customer_state"].map(STATE_REGION_MAP).fillna("Other")
+    customers["state_name"] = customers["customer_state"].map(STATE_NAME_MAP).fillna(customers["customer_state"])
     cleaned["customers"] = customers
 
     # Products + English translation
@@ -266,12 +266,12 @@ def build_master_tables(
     Returns:
         (orders_master, order_items_enriched, customers_rfm)
     """
-    orders = cleaned["orders"].copy()
-    items = cleaned["order_items"].copy()
-    customers = cleaned["customers"].copy()
-    products = cleaned["products"].copy()
-    payments = cleaned["payments"].copy()
-    reviews = cleaned["reviews"].copy()
+    orders = cleaned["orders"]
+    items = cleaned["order_items"]
+    customers = cleaned["customers"]
+    products = cleaned["products"]
+    payments = cleaned["payments"]
+    reviews = cleaned["reviews"]
 
     # Aggregate items to order level
     items_agg = (
@@ -383,10 +383,10 @@ def build_master_tables(
     # Flag non-canceled valid sales orders
     orders_master["is_valid_sale"] = ~orders_master["order_status"].isin(["canceled", "unavailable"])
 
-    # Repeat customer flag & cohort month
-    cust_order_counts = orders_master[orders_master["is_valid_sale"]].groupby("customer_unique_id")["order_id"].transform("count")
+    # Repeat customer flag & cohort month (single filtered valid-orders slice)
+    valid_orders_pre = orders_master[orders_master["is_valid_sale"]]
     valid_counts = (
-        orders_master[orders_master["is_valid_sale"]]
+        valid_orders_pre
         .groupby("customer_unique_id")["order_id"]
         .count()
         .rename("customer_order_count")
@@ -486,8 +486,5 @@ def build_master_tables(
         customers_rfm["tenure_days"] = (
             (customers_rfm["last_purchase_date"] - customers_rfm["first_purchase_date"]).dt.total_seconds() / 86400.0
         ).round(1)
-
-    # Drop unused temporary variable
-    del cust_order_counts
 
     return orders_master, order_items_enriched, customers_rfm

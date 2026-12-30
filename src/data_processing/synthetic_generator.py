@@ -94,10 +94,10 @@ def generate_synthetic_olist_tables(
     """Generate a coherent dictionary of synthetic DataFrames matching Olist's schema.
 
     Includes realistic seasonality (Black Friday Nov 2017 peak, Q4 growth),
-    repeat buyers (~18% of customers placing 2+ orders so RFM & cohort charts
-    are informative), regional delivery lag differences, review score correlations
-    with delivery lateness, and a tiny controlled rate of missing/dirty records so
-    the data-cleaning pipeline is meaningfully exercised.
+    Pareto-weighted repeat buyers (producing rich repeat cohorts so RFM &
+    retention charts are informative), regional delivery lag differences,
+    review score correlations with delivery lateness, and a tiny controlled rate
+    of missing/dirty records so the data-cleaning pipeline is meaningfully exercised.
     """
     rng = np.random.default_rng(seed)
 

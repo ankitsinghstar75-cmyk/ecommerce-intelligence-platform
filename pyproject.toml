@@ -1,0 +1,10 @@
+[project]
+name = "ecommerce-intelligence-platform"
+version = "1.0.0"
+description = "End-to-end E-Commerce Sales & Customer Intelligence Platform built with Python, SQLite, Scikit-learn, Plotly, and Streamlit."
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-v --tb=short"
